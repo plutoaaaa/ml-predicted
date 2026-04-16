@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.streamlit/secrets.toml
+
+.cursor/
+.vscode/
+
+catboost_info/
+
+test_predicted*.xlsx
+
