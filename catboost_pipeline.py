@@ -127,6 +127,7 @@ class PredictorArtifacts:
     feature_columns: list[str]
     drop_columns: list[str]
     imputer: IterativeImputer
+    fill_values: dict[str, float]
     categorical_columns: list[str]
     input_columns: list[str]
     field_options: dict[str, list[str]]
@@ -283,6 +284,7 @@ def fit_training_pipeline(
 
     imputer = IterativeImputer(max_iter=10, random_state=42, verbose=0)
     X_imputed = pd.DataFrame(imputer.fit_transform(X), columns=X.columns, index=X.index)
+    fill_values = X_imputed.median(numeric_only=True).to_dict()
 
     X_train, X_test, y_train, y_test = train_test_split(
         X_imputed,
@@ -328,6 +330,7 @@ def fit_training_pipeline(
         feature_columns=X_imputed.columns.tolist(),
         drop_columns=drop_columns,
         imputer=imputer,
+        fill_values=fill_values,
         categorical_columns=[column for column in CATEGORICAL_COLUMNS if column in MODEL_INPUT_COLUMNS],
         input_columns=MODEL_INPUT_COLUMNS,
         field_options=field_options,
@@ -372,8 +375,11 @@ class CatBoostPredictor:
         if SECOND_METAL_COLUMN in X.columns:
             X[SECOND_METAL_COLUMN] = X[SECOND_METAL_COLUMN].fillna(0)
 
-        transformed = self.artifacts.imputer.transform(X)
-        return pd.DataFrame(transformed, columns=self.artifacts.feature_columns, index=X.index)
+        for column, fill_value in self.artifacts.fill_values.items():
+            if column in X.columns:
+                X[column] = X[column].fillna(fill_value)
+
+        return X.fillna(0)
 
     def predict_array(self, df: pd.DataFrame) -> np.ndarray:
         X = self.build_feature_matrix(df)
